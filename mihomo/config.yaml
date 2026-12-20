@@ -1,0 +1,410 @@
+# ==============================================================================
+# Mihomo (Clash Meta) 跨端通用配置模板 — Sub-Store「文件」注入模式（零密码）
+# 适用设备：桌面端 (Clash Verge Rev / Mihomo Party / FlClash)
+#          移动端 (Clash Meta for Android / FlClash)
+#          软路由 / Linux (OpenWrt OpenClash / Nikki / 纯 Mihomo 内核)
+#
+# 使用方式（推荐）：
+#   在 NAS Sub-Store (https://substore.suyon.cloud:5443/subs) 中：
+#   1. 新建/维护你的节点订阅（含 🇯🇵JP-snell-v6 / 🇯🇵JP-anytls / 🇯🇵JP-snell / 🇺🇸RN_Snellv6）
+#   2. 「文件」→ 新建 Mihomo 配置 → 类型选「远程」并填入本文件 GitHub Raw / jsDelivr 链接
+#   3. 关联你的 Sub-Store 订阅，Sub-Store 会自动把节点注入 proxies 并生成单条订阅给全端使用
+#
+# 说明：
+#   - 本模板不包含任何节点地址、PSK、密码或 Sub-Store 密钥路径，可安全公开托管
+#   - 策略与分流严格对齐当前 Surge 配置并保留网络优化（fallback 优先 Snell v6、QUIC 阻断等）
+#   - 需 Mihomo >= 1.19.x（完整支持 Snell v5/v6 与 AnyTLS）
+# ==============================================================================
+
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+mode: rule
+log-level: warning
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+find-process-mode: strict
+global-client-fingerprint: chrome
+keep-alive-interval: 30
+keep-alive-idle: 15
+
+external-controller: 0.0.0.0:9090
+# 如需在公网/局域网暴露面板，请在客户端覆写 secret
+# secret: ""
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+geodata-mode: true
+geodata-loader: standard
+geo-auto-update: true
+geo-update-interval: 24
+geox-url:
+  geoip: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip-lite.dat"
+  geosite: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+  mmdb: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country-lite.mmdb"
+  asn: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb"
+
+# ------------------------------------------------------------------------------
+# 域名嗅探（桌面 TUN / 移动端 / OpenWrt 透明代理必备）
+# ------------------------------------------------------------------------------
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: false
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - "Mijia Cloud"
+    - "+.push.apple.com"
+    - "+.suyon.cloud"
+    - "+.suyon.work"
+    - "+.448000.xyz"
+
+# ------------------------------------------------------------------------------
+# TUN 虚拟网卡（兼容 macOS / Windows / Android / Linux / OpenWrt）
+# 注：OpenClash / Nikki 如由插件接管 TUN，会自动覆写此段
+# ------------------------------------------------------------------------------
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  auto-redirect: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  route-exclude-address:
+    - 192.168.0.0/16
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 100.64.0.0/10
+    - 10.196.40.0/21
+    - fd7a:115c:a1e0::/48
+
+# ------------------------------------------------------------------------------
+# DNS（Fake-IP + 跨网通用国内 DoH/DNS，避免换移动网络后单省运营商 DNS 超时）
+# ------------------------------------------------------------------------------
+dns:
+  enable: true
+  ipv6: false
+  listen: 0.0.0.0:1053
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "+.lan"
+    - "+.local"
+    - "+.home.arpa"
+    - "+.cloud.cupronickel.goog"
+    - "suyon.work"
+    - "+.suyon.work"
+    - "suyon.cloud"
+    - "+.suyon.cloud"
+    - "jp.448000.xyz"
+    - "+.448000.xyz"
+    - "jingcit.com"
+    - "+.jingcit.com"
+    - "time.g.aaplimg.com"
+    - "time.asia.apple.com"
+    - "pool.ntp.org"
+    - "+.pool.ntp.org"
+    - "+.push.apple.com"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+    - "localhost.ptlogin2.qq.com"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - https://dns.alidns.com/dns-query
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+    - 223.5.5.5
+  nameserver-policy:
+    "+.448000.xyz": 223.5.5.5
+    "+.suyon.cloud": 223.5.5.5
+    "+.suyon.work": 223.5.5.5
+    "geosite:cn,private":
+      - 223.5.5.5
+      - 119.29.29.29
+    "geosite:geolocation-!cn":
+      - "https://dns.cloudflare.com/dns-query#🚀 Proxy"
+      - "https://dns.google/dns-query#🚀 Proxy"
+
+# ------------------------------------------------------------------------------
+# 节点占位（由 Sub-Store「文件」自动注入）
+# ------------------------------------------------------------------------------
+proxies: []
+
+# ------------------------------------------------------------------------------
+# 策略组（与优化后的 Surge group.conf 1:1 对齐）
+# ------------------------------------------------------------------------------
+proxy-groups:
+  # 日本 GOMAMI：fallback 优先走最快的 Snell v6，异常自动切 AnyTLS / Snell v5
+  - name: "GOMAMI🇯🇵"
+    type: fallback
+    include-all-proxies: true
+    filter: "(?i)JP|日本|🇯🇵"
+    url: "http://www.gstatic.com/generate_204"
+    interval: 120
+    timeout: 4000
+    lazy: false
+
+  # 美国 RackNerd（经日本 realm 零拷贝中转）
+  - name: "🇺🇸 美国节点"
+    type: fallback
+    include-all-proxies: true
+    filter: "(?i)US|RN|美国|🇺🇸"
+    url: "http://www.gstatic.com/generate_204"
+    interval: 120
+    timeout: 4000
+    lazy: false
+
+  - name: "🏹 手动选择"
+    type: select
+    proxies:
+      - "GOMAMI🇯🇵"
+      - "🇺🇸 美国节点"
+    include-all-proxies: true
+
+  - name: "🚀 Proxy"
+    type: fallback
+    proxies:
+      - "🏹 手动选择"
+      - "GOMAMI🇯🇵"
+    url: "http://www.gstatic.com/generate_204"
+    interval: 120
+    timeout: 4000
+
+  - name: "🤖 AI"
+    type: select
+    proxies:
+      - "🇺🇸 美国节点"
+      - "GOMAMI🇯🇵"
+    include-all-proxies: true
+
+  - name: "🎬 YouTube"
+    type: select
+    proxies:
+      - "🇺🇸 美国节点"
+      - "🚀 Proxy"
+      - "GOMAMI🇯🇵"
+      - "DIRECT"
+
+  - name: "📲 Telegram"
+    type: select
+    proxies:
+      - "🚀 Proxy"
+      - "GOMAMI🇯🇵"
+      - "🇺🇸 美国节点"
+
+  - name: "🐱 WeChat"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "🚀 Proxy"
+
+  - name: "🍎 Apple"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "🚀 Proxy"
+
+  - name: "🎯 全球直连"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "🚀 Proxy"
+
+  - name: "🛑 全球拦截"
+    type: select
+    proxies:
+      - "REJECT"
+      - "DIRECT"
+
+  - name: "🐟 漏网之鱼"
+    type: select
+    proxies:
+      - "🚀 Proxy"
+      - "DIRECT"
+      - "🏹 手动选择"
+
+# ------------------------------------------------------------------------------
+# 规则集（优先使用 Mihomo 原生 .mrs 二进制规则集，低内存高性能，适合软路由与手机）
+# ------------------------------------------------------------------------------
+rule-anchor:
+  domain_mrs: &domain_mrs { type: http, behavior: domain, format: mrs, interval: 86400 }
+  ip_mrs: &ip_mrs { type: http, behavior: ipcidr, format: mrs, interval: 86400 }
+  classical_yaml: &classical_yaml { type: http, behavior: classical, format: yaml, interval: 86400 }
+
+rule-providers:
+  private_domain:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"
+    path: ./ruleset/private_domain.mrs
+
+  private_ip:
+    <<: *ip_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs"
+    path: ./ruleset/private_ip.mrs
+
+  ai_cursor:
+    <<: *classical_yaml
+    url: "https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/clash/cursor.yaml"
+    path: ./ruleset/ai_cursor.yaml
+
+  ai_global:
+    <<: *classical_yaml
+    url: "https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/clash/global.yaml"
+    path: ./ruleset/ai_global.yaml
+
+  wechat:
+    <<: *classical_yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/WeChat/WeChat.yaml"
+    path: ./ruleset/wechat.yaml
+
+  apple:
+    <<: *classical_yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple.yaml"
+    path: ./ruleset/apple.yaml
+
+  telegram_domain:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"
+    path: ./ruleset/telegram_domain.mrs
+
+  telegram_ip:
+    <<: *ip_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs"
+    path: ./ruleset/telegram_ip.mrs
+
+  youtube_music:
+    <<: *classical_yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/YouTubeMusic/YouTubeMusic.yaml"
+    path: ./ruleset/youtube_music.yaml
+
+  youtube_domain:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs"
+    path: ./ruleset/youtube_domain.mrs
+
+  google_domain:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs"
+    path: ./ruleset/google_domain.mrs
+
+  google_ip:
+    <<: *ip_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.mrs"
+    path: ./ruleset/google_ip.mrs
+
+  proxy_media:
+    <<: *classical_yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GlobalMedia/GlobalMedia_Classical.yaml"
+    path: ./ruleset/proxy_media.yaml
+
+  proxy_lite:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs"
+    path: ./ruleset/proxy_lite.mrs
+
+  cn_domain:
+    <<: *domain_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"
+    path: ./ruleset/cn_domain.mrs
+
+  cn_ip:
+    <<: *ip_mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"
+    path: ./ruleset/cn_ip.mrs
+
+# ------------------------------------------------------------------------------
+# 分流规则（严格保持与 surge_macmini4.conf 一致的优先级）
+# ------------------------------------------------------------------------------
+rules:
+  # 1. NTP 始终直连
+  - AND,((NETWORK,UDP),(DST-PORT,123)),DIRECT
+
+  # 2. 局域网 / Tailscale / CGNAT / 自托管服务直连（防回环）
+  - RULE-SET,private_domain,DIRECT
+  - RULE-SET,private_ip,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR,10.196.40.0/21,DIRECT,no-resolve
+  - DOMAIN,substore.suyon.cloud,DIRECT
+  - DOMAIN,suyon.cloud,DIRECT
+  - DOMAIN-SUFFIX,suyon.work,DIRECT
+  - PROCESS-NAME,WorkBuddy,DIRECT
+
+  # 3. 阻断 YouTube / Google 的 QUIC (UDP/443)，强制走高速 TCP/HTTP2（对齐 Surge block-quic）
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,youtube_domain)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,google_domain)),REJECT
+
+  # 4. Cursor & 海外 AI（优先于 Google 规则命中 Gemini / AI Studio）
+  - RULE-SET,ai_cursor,🤖 AI
+  - PROCESS-NAME,Cursor,🤖 AI
+  - PROCESS-NAME,Cursor Helper,🤖 AI
+  - DOMAIN-SUFFIX,cursor.sh,🤖 AI
+  - DOMAIN-SUFFIX,cursor.com,🤖 AI
+  - DOMAIN-SUFFIX,cursorapi.com,🤖 AI
+  - DOMAIN-SUFFIX,cursorvm.com,🤖 AI
+  - DOMAIN-KEYWORD,cursorvm,🤖 AI
+  - DOMAIN-SUFFIX,anysphere.co,🤖 AI
+  - RULE-SET,ai_global,🤖 AI
+  - DOMAIN-SUFFIX,aiplatform.googleapis.com,🤖 AI
+  - DOMAIN-SUFFIX,copilot.cloud.microsoft,🤖 AI
+  - DOMAIN-SUFFIX,copilot.live.com,🤖 AI
+  - DOMAIN-SUFFIX,copilot-telemetry.githubusercontent.com,🤖 AI
+  - DOMAIN-SUFFIX,runway.ai,🤖 AI
+  - DOMAIN-SUFFIX,luma.ai,🤖 AI
+  - DOMAIN-SUFFIX,fal.ai,🤖 AI
+  - DOMAIN-SUFFIX,fal.run,🤖 AI
+
+  # 5. 自定义直连 & 微信
+  - DOMAIN,www.freeok.vip,DIRECT
+  - IP-ASN,132203,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,qlogo.cn,DIRECT
+  - RULE-SET,wechat,🐱 WeChat
+
+  # 6. Apple
+  - RULE-SET,apple,🍎 Apple
+
+  # 7. Telegram
+  - RULE-SET,telegram_domain,📲 Telegram
+  - RULE-SET,telegram_ip,📲 Telegram,no-resolve
+
+  # 8. YouTube & Google
+  - RULE-SET,youtube_music,🎬 YouTube
+  - RULE-SET,youtube_domain,🎬 YouTube
+  - RULE-SET,google_domain,🎬 YouTube
+  - RULE-SET,google_ip,🎬 YouTube,no-resolve
+
+  # 9. 海外流媒体 & 常用代理
+  - RULE-SET,proxy_media,🎬 YouTube
+  - RULE-SET,proxy_lite,🚀 Proxy
+
+  # 10. 国内域名直连
+  - RULE-SET,cn_domain,🎯 全球直连
+  - DOMAIN-SUFFIX,music.126.net,🎯 全球直连
+
+  # 11. 海外邮箱收发（放国内域名后，避免误伤 QQ/163）
+  - DST-PORT,587,GOMAMI🇯🇵
+  - DST-PORT,993,GOMAMI🇯🇵
+
+  # 12. 国内 GeoIP 直连 & 兜底
+  - RULE-SET,cn_ip,🎯 全球直连
+  - MATCH,🐟 漏网之鱼
