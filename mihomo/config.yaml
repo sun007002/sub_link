@@ -60,8 +60,10 @@ sniffer:
       override-destination: true
     TLS:
       ports: [443, 8443]
+      override-destination: true
     QUIC:
       ports: [443, 8443]
+      override-destination: true
   skip-domain:
     - "Mijia Cloud"
     - "+.push.apple.com"
@@ -349,9 +351,13 @@ rules:
   - DOMAIN-SUFFIX,suyon.work,DIRECT
   - PROCESS-NAME,WorkBuddy,DIRECT
 
-  # 3. 阻断 YouTube / Google 的 QUIC (UDP/443)，强制走高速 TCP/HTTP2（对齐 Surge block-quic）
+  # 3. 阻断海外代理流量的 QUIC (UDP/443)，强制走高速 TCP/HTTP2（对齐 Surge block-quic）
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,youtube_domain)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,google_domain)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,ai_cursor)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,ai_global)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,proxy_media)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,proxy_lite)),REJECT
 
   # 4. Cursor & 海外 AI（优先于 Google 规则命中 Gemini / AI Studio）
   - RULE-SET,ai_cursor,🤖 AI
@@ -363,6 +369,10 @@ rules:
   - DOMAIN-SUFFIX,cursorvm.com,🤖 AI
   - DOMAIN-KEYWORD,cursorvm,🤖 AI
   - DOMAIN-SUFFIX,anysphere.co,🤖 AI
+  - DOMAIN-SUFFIX,chatgpt.com,🤖 AI
+  - DOMAIN-SUFFIX,openai.com,🤖 AI
+  - DOMAIN-SUFFIX,oaistatic.com,🤖 AI
+  - DOMAIN-SUFFIX,oaiusercontent.com,🤖 AI
   - RULE-SET,ai_global,🤖 AI
   - DOMAIN-SUFFIX,aiplatform.googleapis.com,🤖 AI
   - DOMAIN-SUFFIX,copilot.cloud.microsoft,🤖 AI
