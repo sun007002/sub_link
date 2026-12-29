@@ -188,6 +188,7 @@ proxy-groups:
     proxies:
       - "🏹 手动选择"
       - "GOMAMI🇯🇵"
+      - "🇺🇸 美国节点"
     url: "http://www.gstatic.com/generate_204"
     interval: 120
     timeout: 4000
